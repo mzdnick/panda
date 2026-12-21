@@ -243,8 +243,9 @@ static void tick_handler(void) {
       nvic_check();
       check_option_bytes();
 
-      // set ignition_can to false after 2s of no CAN seen
-      if (ignition_can_cnt > 2U) {
+      // set ignition_can to false once the car's ignition frame has been missing for its timeout (2 s, longer
+      // for a Mazda gap mid-drive: see ignition_can_timeout_s)
+      if (ignition_can_cnt > ignition_can_timeout_s()) {
         ignition_can = false;
       }
 
