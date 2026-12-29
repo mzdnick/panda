@@ -21,8 +21,11 @@ static int get_health_pkt(void *dat) {
 
   health->flags_pkt = 0U;
   // a car that reported key-off over CAN is off, whatever the line does (Mazda's stays high ~30 s after)
-  health->flags_pkt |= (harness_check_ignition() && !ignition_can_off) ? HEALTH_FLAG_IGNITION_LINE : 0U;
-  health->flags_pkt |= ignition_can ? HEALTH_FLAG_IGNITION_CAN : 0U;
+  // and one switched on with its engine never started is not driven: no ignition, only the key
+  const bool key_line = harness_check_ignition() && !ignition_can_off;
+  const bool key_on = key_line || ignition_can;
+  health->flags_pkt |= (key_line && !ignition_engine_off) ? HEALTH_FLAG_IGNITION_LINE : 0U;
+  health->flags_pkt |= (ignition_can && !ignition_engine_off) ? HEALTH_FLAG_IGNITION_CAN : 0U;
   health->flags_pkt |= safety.controls_allowed ? HEALTH_FLAG_CONTROLS_ALLOWED : 0U;
   health->flags_pkt |= power_save_enabled ? HEALTH_FLAG_POWER_SAVE_ENABLED : 0U;
   health->flags_pkt |= heartbeat_lost ? HEALTH_FLAG_HEARTBEAT_LOST : 0U;
@@ -58,7 +61,7 @@ static int get_health_pkt(void *dat) {
   float temperature_encoded = (CLAMP(dts_get_temperature(), -40.0f, 214.5f) + 40.0f) + 0.5f;
   health->temperature_pkt = (uint8_t)temperature_encoded;
 
-  health->controls_allowed_sp_pkt = (uint8_t)(((safety.controls_allowed || safety.controls_allowed_lateral) ? 1U : 0U) | (safety.controls_allowed ? 2U : 0U));
+  health->controls_allowed_sp_pkt = (uint8_t)(((safety.controls_allowed || safety.controls_allowed_lateral) ? 1U : 0U) | (safety.controls_allowed ? 2U : 0U) | (key_on ? 4U : 0U));
 
   return sizeof(*health);
 }
